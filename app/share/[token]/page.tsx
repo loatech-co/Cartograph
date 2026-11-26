@@ -9,8 +9,9 @@ import { env } from "@/lib/env";
 
 export const metadata: Metadata = { title: "Shared map", robots: { index: false, follow: false } };
 
-export default async function SharePage({ params }: PageProps<"/share/[token]">) {
+export default async function SharePage({ params, searchParams }: PageProps<"/share/[token]">) {
   const { token } = await params;
+  const screenParam = (await searchParams).screen;
   const shared = await resolveShare(token);
   if (!shared) {
     return (
@@ -37,6 +38,7 @@ export default async function SharePage({ params }: PageProps<"/share/[token]">)
       members={{}}
       siteUrl={env.siteUrl}
       shareToken={token}
+      initialScreen={typeof screenParam === "string" ? screenParam : undefined}
     />
   );
 }

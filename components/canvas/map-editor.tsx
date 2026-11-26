@@ -12,8 +12,10 @@ import {
   Panel,
   ReactFlow,
   ReactFlowProvider,
+  useNodesInitialized,
   useNodesState,
   useReactFlow,
+  getNodesBounds,
   type Connection,
   type OnNodeDrag,
 } from "@xyflow/react";
@@ -23,6 +25,7 @@ import type { ConnectionKind, ConnectionRow, ScreenRow } from "@/shared/types";
 import { getBrowserClient } from "@/lib/supabase/client";
 import { autoLayout, type Direction } from "@/lib/layout";
 import { Button, Kbd } from "@/components/ui/primitives";
+import { LogoMark } from "@/components/brand/logo";
 import { useToast } from "@/components/ui/toast";
 import { renameMap } from "@/app/(app)/actions";
 import { ScreenNode } from "./screen-node";
@@ -54,6 +57,8 @@ export type EditorProps = {
   me?: { id: string; name: string };
   siteUrl: string;
   shareToken?: string;
+  /** ?screen=<id> opens that screen (audit G26). */
+  initialScreen?: string;
 };
 
 export function MapEditor(props: EditorProps) {
@@ -69,7 +74,7 @@ function Editor(props: EditorProps) {
   const supabase = getBrowserClient();
   const toast = useToast();
   const flow = useReactFlow<ScreenNodeT, ActionEdgeT>();
-  const saver = useSaver();
+  const saver = useSaver({ onRejected: (m) => toast({ message: `A change couldn't be saved (${m.slice(0, 80)}). Reload to see what was kept.`, tone: "danger" }) });
   const history = useHistory();
 
   const [isNarrow, setNarrow] = useState(false);
@@ -93,10 +98,11 @@ function Editor(props: EditorProps) {
   const [urls, setUrls] = useState(props.urls);
   const [comments, setComments] = useState(props.comments);
   const [name, setName] = useState(map.name);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [panel, setPanel] = useState<"detail" | "versions" | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(() => (props.initialScreen && props.screens.some((s) => s.id === props.initialScreen) ? props.initialScreen : null));
+  const [panel, setPanel] = useState<"detail" | "versions" | null>(() => (props.initialScreen && props.screens.some((s) => s.id === props.initialScreen) ? "detail" : null));
   const [viewer, setViewer] = useState<{ index: number; which: "viewport" | "full" } | null>(null);
   const [query, setQuery] = useState("");
+  const [matchIndex, setMatchIndex] = useState(0);
   const [hiddenSections, setHiddenSections] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -107,6 +113,15 @@ function Editor(props: EditorProps) {
   const dragging = useRef(new Set<string>());
   const dragStart = useRef(new Map<string, { x: number; y: number }>());
 
+
+  // Keep the open screen in the URL so it can be linked and survives reload (audit G26).
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const open = panel === "detail" && selectedId ? selectedId : null;
+    if (open) url.searchParams.set("screen", open);
+    else url.searchParams.delete("screen");
+    if (url.toString() !== window.location.href) window.history.replaceState(null, "", url);
+  }, [panel, selectedId]);
 
   // ── derived ──────────────────────────────────────────────
   const screenList = useMemo(() => [...screens.values()], [screens]);
@@ -328,6 +343,25 @@ function Editor(props: EditorProps) {
     [screens, supabase, props.mode, props.shareToken],
   );
 
+  // Start at the top of the map, below the toolbars, at a zoom where cards and labels read (audit G3, G14).
+  const measured = useNodesInitialized();
+  const didFit = useRef(false);
+  useEffect(() => {
+    if (!measured || didFit.current || view !== "canvas") return;
+    const visible = flow.getNodes().filter((n) => !n.hidden);
+    if (!visible.length) return;
+    didFit.current = true;
+    if (props.initialScreen) return; // focusScreen handles deep links
+    const b = getNodesBounds(visible);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const fit = Math.min((w - 80) / b.width, (h - 170) / b.height, 1);
+    const zoom = Math.max(fit, 0.4);
+    const x = w / 2 - (b.x + b.width / 2) * zoom;
+    const y = fit >= 0.4 ? (h - b.height * zoom) / 2 + 24 : 88 - b.y * zoom;
+    void flow.setViewport({ x, y, zoom });
+  }, [measured, flow, view, props.initialScreen]);
+
   // ── canvas events ────────────────────────────────────────
   const onNodeDragStart: OnNodeDrag<ScreenNodeT> = useCallback((_, __, dragged) => {
     dragStart.current = new Map(dragged.map((n) => [n.id, { ...n.position }]));
@@ -470,7 +504,20 @@ function Editor(props: EditorProps) {
         searchRef.current?.select();
         return;
       }
-      if (typing || viewer) return;
+      if (viewer) return;
+      if (typing) {
+        if (e.key === "Escape") (t as HTMLElement).blur();
+        return;
+      }
+      if (e.key === "Enter") {
+        const id = (t.closest(".react-flow__node") as HTMLElement | null)?.dataset.id;
+        if (id) {
+          e.preventDefault();
+          setSelectedId(id);
+          setPanel("detail");
+          return;
+        }
+      }
       if (mod && e.key.toLowerCase() === "z" && canEdit) {
         e.preventDefault();
         const op = e.shiftKey ? history.redo() : history.undo();
@@ -527,6 +574,11 @@ function Editor(props: EditorProps) {
         {/* ── top bar ── */}
         <div className="absolute top-3 right-3 left-3 z-30 flex items-center gap-2">
           <div className="flex min-w-0 items-center gap-1 rounded-xl border border-border bg-surface p-1 shadow-md">
+            {props.mode === "share" ? (
+              <Link href="/" className="rounded-lg p-1 hover:bg-surface-2" aria-label="Made with Cartograph">
+                <LogoMark size={22} />
+              </Link>
+            ) : null}
             {props.mode !== "share" ? (
               <Link href={`/projects/${project.id}`} className="rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text" aria-label={`Back to ${project.name}`}>
                 <ArrowLeft size={16} />
@@ -548,7 +600,7 @@ function Editor(props: EditorProps) {
                     }
                   }}
                   onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-                  className="w-[min(220px,40vw)] truncate rounded bg-transparent text-sm leading-tight font-semibold focus:outline-none"
+                  className="-mx-1 w-[min(220px,40vw)] truncate rounded-md bg-transparent px-1 text-sm leading-tight font-semibold hover:bg-surface-2 focus:bg-surface-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 />
               ) : (
                 <p className="truncate text-sm leading-tight font-semibold">{name}</p>
@@ -564,22 +616,28 @@ function Editor(props: EditorProps) {
                 ref={searchRef}
                 type="search"
                 aria-label="Search screens"
-                placeholder="Search screens"
+                placeholder="Search screens…"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => { setQuery(e.target.value); setMatchIndex(0); }}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && matches?.size) focusScreen([...matches][0]);
+                  if (e.key === "Enter" && matches?.size) {
+                    const list = ordered.filter((s) => matches.has(s.id));
+                    const next = (matchIndex + (e.shiftKey ? -1 : 1) + list.length) % list.length;
+                    const i = e.shiftKey || matchIndex >= list.length ? next : matchIndex;
+                    focusScreen(list[i].id);
+                    setMatchIndex((i + 1) % list.length);
+                  }
                   if (e.key === "Escape") { setQuery(""); (e.target as HTMLInputElement).blur(); }
                 }}
                 className="h-8 w-[min(220px,38vw)] rounded-lg bg-surface-2 pr-10 pl-8 text-[13px] placeholder:text-subtle focus:ring-2 focus:ring-accent/25 focus:outline-none"
               />
               <span className="pointer-events-none absolute top-1/2 right-2 hidden -translate-y-1/2 sm:block"><Kbd>⌘K</Kbd></span>
             </div>
-            {q ? <span className="px-1 text-xs text-muted tabular-nums">{matches?.size ?? 0}</span> : null}
+            {q ? <span className="px-1 text-xs whitespace-nowrap text-muted tabular-nums" aria-live="polite">{matches?.size ? `${matches.size} found · Enter` : "No matches"}</span> : null}
             <div className="mx-0.5 h-5 w-px bg-border" />
             <div className="flex rounded-lg bg-surface-2 p-0.5" role="radiogroup" aria-label="View">
               {([["canvas", LayoutGrid, "Canvas"], ["list", List, "List"]] as const).map(([v, Icon, label]) => (
-                <button key={v} role="radio" aria-checked={view === v} onClick={() => setView(v)} className={clsx("flex items-center gap-1 rounded-md px-2 py-1 text-xs", view === v ? "bg-surface font-medium text-text shadow-sm" : "text-muted hover:text-text")}>
+                <button key={v} role="radio" aria-checked={view === v} aria-label={label} onClick={() => setView(v)} className={clsx("flex items-center gap-1 rounded-md px-2 py-1 text-xs", view === v ? "bg-surface font-medium text-text shadow-sm" : "text-muted hover:text-text")}>
                   <Icon size={13} /> <span className="hidden sm:inline">{label}</span>
                 </button>
               ))}
@@ -592,9 +650,9 @@ function Editor(props: EditorProps) {
                 <IconBtn label="Undo (⌘Z)" disabled={!history.canUndo} onClick={() => history.undo()}><Undo2 size={15} /></IconBtn>
                 <IconBtn label="Redo (⇧⌘Z)" disabled={!history.canRedo} onClick={() => history.redo()}><Redo2 size={15} /></IconBtn>
                 <div className="mx-0.5 h-5 w-px bg-border" />
-                <IconBtn label="Add screen" onClick={() => setAdding(true)}><Plus size={15} /></IconBtn>
+                <IconBtn label="Add screen" text="Add" onClick={() => setAdding(true)}><Plus size={15} /></IconBtn>
                 <div className="relative">
-                  <IconBtn label="Auto layout" onClick={() => setLayoutOpen(!layoutOpen)} expanded={layoutOpen}><Workflow size={15} /></IconBtn>
+                  <IconBtn label="Auto layout" text="Layout" onClick={() => setLayoutOpen(!layoutOpen)} expanded={layoutOpen}><Workflow size={15} /></IconBtn>
                   {layoutOpen ? (
                     <Menu onClose={() => setLayoutOpen(false)}>
                       <MenuBtn onClick={() => applyLayout("TB")}><GitBranch size={14} className="rotate-180" /> Tree (top to bottom)</MenuBtn>
@@ -604,9 +662,9 @@ function Editor(props: EditorProps) {
                 </div>
               </>
             ) : null}
-            {props.mode !== "share" ? <IconBtn label="Versions" expanded={panel === "versions"} onClick={() => setPanel(panel === "versions" ? null : "versions")}><History size={15} /></IconBtn> : null}
+            {props.mode !== "share" ? <IconBtn label="Versions" text="Versions" expanded={panel === "versions"} onClick={() => setPanel(panel === "versions" ? null : "versions")}><History size={15} /></IconBtn> : null}
             <div className="relative">
-              <IconBtn label="Export" expanded={exportOpen} onClick={() => setExportOpen(!exportOpen)}><Download size={15} /></IconBtn>
+              <IconBtn label="Export" text="Export" expanded={exportOpen} onClick={() => setExportOpen(!exportOpen)}><Download size={15} /></IconBtn>
               {exportOpen ? (
                 <Menu onClose={() => setExportOpen(false)}>
                   <MenuBtn onClick={() => doExport("png")}>Image (PNG)</MenuBtn>
@@ -622,6 +680,11 @@ function Editor(props: EditorProps) {
           </div>
         </div>
 
+        {props.mode === "edit" && isNarrow ? (
+          <div className="absolute top-16 right-3 left-3 z-30 rounded-xl bg-surface-2 px-3 py-2 text-center text-xs text-muted shadow-sm" role="status">
+            View only on small screens. Open this map on a computer to edit it.
+          </div>
+        ) : null}
         <SaveBanner status={saver.status} pending={saver.pending} onRetry={() => void saver.retry()} loginHref={loginHref} />
 
         {/* ── canvas ── */}
@@ -652,8 +715,6 @@ function Editor(props: EditorProps) {
             zoomOnPinch
             minZoom={0.05}
             maxZoom={2.5}
-            fitView
-            fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
             onlyRenderVisibleElements={nodes.length > 150}
             proOptions={{ hideAttribution: true }}
             defaultEdgeOptions={{ type: "action" }}
@@ -664,7 +725,8 @@ function Editor(props: EditorProps) {
             {!isNarrow ? <MiniMap position="bottom-right" pannable zoomable nodeBorderRadius={6} nodeColor={(n) => sectionColor((n.data as ScreenNodeT["data"]).screen.section)?.fg ?? "var(--border-strong)"} /> : null}
             {sections.length ? (
               <Panel position="bottom-center">
-                <div className="flex max-w-[70vw] flex-wrap items-center justify-center gap-1 rounded-xl border border-border bg-surface p-1 shadow-md" aria-label="Sections">
+                <div className="flex max-w-[70vw] flex-wrap items-center justify-center gap-1 rounded-xl border border-border bg-surface p-1 shadow-md" role="group" aria-label="Show or hide sections">
+                  <span className="px-2 text-[11px] font-medium text-subtle">Show</span>
                   {sections.map((s) => {
                     const c = sectionColor(s)!;
                     const hidden = hiddenSections.has(s);
@@ -684,10 +746,10 @@ function Editor(props: EditorProps) {
               </Panel>
             ) : null}
           </ReactFlow>
-          {screenList.length === 0 ? <EmptyCanvas canEdit={canEdit} onAdd={() => setAdding(true)} projectName={project.name} /> : null}
+          {screenList.length === 0 ? <EmptyCanvas mode={mode} onAdd={() => setAdding(true)} projectName={project.name} /> : null}
         </div>
 
-        {view === "list" ? <ListView screens={ordered} urlFor={urlFor} comments={comments} matches={matches} onOpen={(id) => { setSelectedId(id); setPanel("detail"); }} /> : null}
+        {view === "list" ? <ListView screens={ordered} urlFor={urlFor} comments={comments} matches={matches} panelOpen={!!panel} empty={<EmptyCanvas mode={mode} onAdd={() => setAdding(true)} projectName={project.name} />} onOpen={(id) => { setSelectedId(id); setPanel("detail"); }} /> : null}
 
         {/* ── side panels ── */}
         {panel === "detail" && selected ? (
@@ -707,6 +769,8 @@ function Editor(props: EditorProps) {
             onSave={(patch) => patchScreen(selected.id, patch)}
             onDelete={() => deleteSelection([selected.id], [])}
             onCommentsChanged={(id, n) => setComments((c) => ({ ...c, [id]: n }))}
+            targets={ordered.filter((s) => s.id !== selected.id).map((s) => ({ id: s.id, title: s.title, state: s.state }))}
+            onAddArrow={(targetId) => onConnect({ source: selected.id, target: targetId, sourceHandle: null, targetHandle: null })}
           />
         ) : null}
         {panel === "versions" ? (
@@ -734,8 +798,12 @@ function Editor(props: EditorProps) {
                 setConnections((prev) => new Map(prev).set(edgeRow.id, { ...prev.get(edgeRow.id)!, ...val }));
                 saver.enqueue(`conn~:${edgeRow.id}`, async () => {
                   const res = await supabase.from("connections").update(val).eq("id", edgeRow.id);
-                  if (res.error?.code === "23505") toast({ message: "Another arrow between these screens already has that label.", tone: "danger" });
-                  return res.error?.code === "23505" ? { error: null } : res;
+                  if (res.error?.code === "23505") {
+                    toast({ message: "Another arrow between these screens already has that label.", tone: "danger" });
+                    setConnections((prev) => new Map(prev).set(edgeRow.id, { ...prev.get(edgeRow.id)!, ...before }));
+                    return { error: null };
+                  }
+                  return res;
                 });
               };
               apply(v);
@@ -760,10 +828,11 @@ function SaveDot({ status }: { status: string }) {
   );
 }
 
-function IconBtn({ label, onClick, children, disabled, expanded }: { label: string; onClick: () => void; children: React.ReactNode; disabled?: boolean; expanded?: boolean }) {
+function IconBtn({ label, text, onClick, children, disabled, expanded }: { label: string; text?: string; onClick: () => void; children: React.ReactNode; disabled?: boolean; expanded?: boolean }) {
   return (
-    <button onClick={onClick} disabled={disabled} aria-label={label} title={label} aria-expanded={expanded} className={clsx("rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text disabled:opacity-30 disabled:hover:bg-transparent", expanded && "bg-surface-2 text-text")}>
+    <button onClick={onClick} disabled={disabled} aria-label={label} title={label} aria-expanded={expanded} className={clsx("flex items-center gap-1.5 rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text disabled:opacity-30 disabled:hover:bg-transparent", text && "xl:pr-2", expanded && "bg-surface-2 text-text")}>
       {children}
+      {text ? <span className="hidden text-xs font-medium xl:inline">{text}</span> : null}
     </button>
   );
 }
@@ -795,24 +864,29 @@ function MenuBtn({ children, onClick }: { children: React.ReactNode; onClick: ()
   );
 }
 
-function EmptyCanvas({ canEdit, onAdd, projectName }: { canEdit: boolean; onAdd: () => void; projectName: string }) {
+function EmptyCanvas({ mode, onAdd, projectName }: { mode: EditorMode; onAdd: () => void; projectName: string }) {
   return (
     <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
       <div className="pointer-events-auto max-w-md rounded-2xl border border-border bg-surface p-6 text-center shadow-md">
-        <h2 className="text-base font-semibold tracking-[-0.01em]">This map is empty</h2>
-        <p className="mt-1.5 text-sm text-muted">
-          Ask your agent in the repo: <span className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-xs text-text">Map this app into Cartograph project “{projectName}”</span>
-        </p>
-        <div className="mt-5 flex justify-center gap-2">
-          <Link href="/docs/mcp" className="inline-flex h-9 items-center rounded-[10px] border border-border px-3.5 text-sm font-medium hover:bg-surface-2">Connect an agent</Link>
-          {canEdit ? <Button variant="primary" onClick={onAdd}><Plus size={14} /> Add a screen</Button> : null}
-        </div>
+        <h2 className="text-base font-semibold tracking-[-0.01em]">{mode === "share" ? "No screens on this map yet" : "No screens yet"}</h2>
+        {mode === "share" ? (
+          <p className="mt-1.5 text-sm text-muted">Check back once its owner has filled it in.</p>
+        ) : (
+          <>
+            <p className="mt-1.5 text-sm text-muted">Ask your agent to map the app, and screens show up here as they&apos;re captured. You can also add one by hand.</p>
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
+              <Link href={`/docs/mcp?project=${encodeURIComponent(projectName)}`} className="inline-flex h-9 items-center rounded-[10px] bg-text px-3.5 text-sm font-medium text-bg hover:opacity-90">Connect an agent</Link>
+              {mode === "edit" ? <Button variant="secondary" onClick={onAdd}><Plus size={14} /> Add a screen</Button> : null}
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
 }
 
-function ListView({ screens, urlFor, comments, matches, onOpen }: { screens: ScreenRow[]; urlFor: (s: ScreenRow, w: "viewport" | "full") => string | undefined; comments: Record<string, number>; matches: Set<string> | null; onOpen: (id: string) => void }) {
+function ListView({ screens, urlFor, comments, matches, onOpen, panelOpen, empty }: { screens: ScreenRow[]; urlFor: (s: ScreenRow, w: "viewport" | "full") => string | undefined; comments: Record<string, number>; matches: Set<string> | null; onOpen: (id: string) => void; panelOpen: boolean; empty: React.ReactNode }) {
+  if (!screens.length) return <div className="absolute inset-0 bg-bg">{empty}</div>;
   const groups = new Map<string, ScreenRow[]>();
   for (const s of screens) {
     if (matches && !matches.has(s.id)) continue;
@@ -820,7 +894,7 @@ function ListView({ screens, urlFor, comments, matches, onOpen }: { screens: Scr
     groups.set(k, [...(groups.get(k) ?? []), s]);
   }
   return (
-    <div className="absolute inset-0 overflow-y-auto bg-bg px-4 pt-20 pb-10 sm:px-8">
+    <div className={clsx("absolute inset-0 overflow-y-auto bg-bg px-4 pt-20 pb-10 sm:px-8", panelOpen && "sm:pr-[400px]")}>
       <div className="mx-auto max-w-5xl space-y-8">
         {[...groups].map(([section, list]) => (
           <section key={section}>
@@ -850,7 +924,7 @@ function ListView({ screens, urlFor, comments, matches, onOpen }: { screens: Scr
             </ul>
           </section>
         ))}
-        {groups.size === 0 ? <p className="py-20 text-center text-sm text-muted">No screens match.</p> : null}
+        {groups.size === 0 ? <p className="py-20 text-center text-sm text-muted">No screens match your search. Clear it to see all {screens.length}.</p> : null}
       </div>
     </div>
   );

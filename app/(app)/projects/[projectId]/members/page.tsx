@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { loadProject } from "@/lib/project";
 import { MembersView } from "./members-view";
+import { env } from "@/lib/env";
 
 export const metadata: Metadata = { title: "Members" };
 
@@ -19,6 +20,7 @@ export default async function MembersPage({ params }: PageProps<"/projects/[proj
     <MembersView
       projectId={projectId}
       meId={user.id}
+      signupUrl={`${env.siteUrl}/signup`}
       isOwner={isOwner}
       archived={!!project.archived_at}
       members={(members ?? []).map((m) => ({

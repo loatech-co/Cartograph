@@ -1,5 +1,5 @@
 import { clsx } from "clsx";
-import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes, type SelectHTMLAttributes } from "react";
+import { Children, cloneElement, forwardRef, isValidElement, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes, type SelectHTMLAttributes } from "react";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "accent";
 type Size = "sm" | "md" | "lg" | "icon";
@@ -44,7 +44,7 @@ export function Spinner({ className }: { className?: string }) {
   return <span aria-hidden className={clsx("inline-block size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent", className)} />;
 }
 
-const field = "w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-text placeholder:text-subtle transition-colors hover:border-border-strong focus:border-accent focus:outline-none focus-visible:outline-none focus:ring-3 focus:ring-accent/15 disabled:opacity-60 aria-[invalid=true]:border-danger";
+const field = "w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-text placeholder:text-subtle transition-colors hover:border-border-strong focus:border-accent focus:outline-none focus-visible:outline-none focus:ring-3 focus:ring-accent/30 disabled:opacity-60 aria-[invalid=true]:border-danger";
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...rest }, ref) {
   return <input ref={ref} className={clsx(field, "h-10", className)} {...rest} />;
@@ -64,16 +64,24 @@ export function Field({ label, hint, error, htmlFor, children }: { label: string
       <label htmlFor={htmlFor} className="text-[13px] font-medium text-text">
         {label}
       </label>
-      {children}
+      {linkField(children, htmlFor, error, hint)}
       {error ? (
         <p id={`${htmlFor}-error`} role="alert" className="text-[13px] text-danger">
           {error}
         </p>
       ) : hint ? (
-        <p className="text-[13px] text-muted">{hint}</p>
+        <p id={`${htmlFor}-hint`} className="text-[13px] text-muted">{hint}</p>
       ) : null}
     </div>
   );
+}
+
+/** Ties the field's error or hint to its input for screen readers (audit G25). */
+function linkField(children: ReactNode, id: string, error?: string | null, hint?: ReactNode) {
+  const only = Children.count(children) === 1 ? Children.toArray(children)[0] : null;
+  if (!isValidElement<{ "aria-describedby"?: string; "aria-invalid"?: boolean }>(only)) return children;
+  const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
+  return cloneElement(only, { "aria-describedby": describedBy, ...(error ? { "aria-invalid": true } : {}) });
 }
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {

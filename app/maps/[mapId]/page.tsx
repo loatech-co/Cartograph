@@ -12,8 +12,9 @@ export async function generateMetadata({ params }: PageProps<"/maps/[mapId]">): 
   return { title: data?.name ?? "Map" };
 }
 
-export default async function MapPage({ params }: PageProps<"/maps/[mapId]">) {
+export default async function MapPage({ params, searchParams }: PageProps<"/maps/[mapId]">) {
   const { mapId } = await params;
+  const screenParam = (await searchParams).screen;
   if (!/^[0-9a-f-]{36}$/i.test(mapId)) notFound();
   const { supabase, user, profile } = await requireUser();
   const { data: map } = await supabase.from("maps").select("id, name, project_id").eq("id", mapId).maybeSingle();
@@ -39,6 +40,7 @@ export default async function MapPage({ params }: PageProps<"/maps/[mapId]">) {
       members={members}
       me={{ id: user.id, name: displayName(profile) }}
       siteUrl={env.siteUrl}
+      initialScreen={typeof screenParam === "string" ? screenParam : undefined}
     />
   );
 }

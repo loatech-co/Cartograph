@@ -21,7 +21,7 @@ export function Dialog({ open, onClose, title, description, children, footer, si
       }}
       aria-labelledby="dialog-title"
       className={clsx(
-        "m-auto w-[calc(100%-32px)] rounded-2xl border border-border bg-surface p-0 text-text shadow-lg backdrop:bg-black/40 backdrop:backdrop-blur-[2px] open:cg-enter",
+        "m-auto w-[calc(100%-32px)] rounded-2xl border border-border bg-surface p-0 text-text shadow-lg backdrop:bg-black/40 backdrop:backdrop-blur-[2px]",
         size === "sm" ? "max-w-sm" : size === "lg" ? "max-w-2xl" : "max-w-md",
       )}
     >

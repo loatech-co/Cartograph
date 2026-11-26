@@ -6,7 +6,7 @@ import { clsx } from "clsx";
 export function SettingsNav() {
   const path = usePathname();
   const tabs = [
-    { href: "/settings", label: "Account" },
+    { href: "/settings", label: "Profile and security" },
     { href: "/settings/tokens", label: "API tokens" },
   ];
   return (

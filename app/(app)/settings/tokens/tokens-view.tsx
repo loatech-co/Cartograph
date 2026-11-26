@@ -8,6 +8,7 @@ import { Badge, Button, Card, Field, Input, Notice, Select } from "@/components/
 import { Dialog } from "@/components/ui/dialog";
 import { CopyField } from "@/components/ui/copy-field";
 import { useToast } from "@/components/ui/toast";
+import { useConfirm } from "@/components/ui/confirm";
 import { timeAgo } from "@/lib/format";
 import { createApiToken, revokeApiToken, type ActionResult } from "../../actions";
 
@@ -20,6 +21,7 @@ export function TokensView({ tokens }: { tokens: T[] }) {
   const [state, action, pending] = useActionState<ActionResult<{ token: string }> | undefined, FormData>(createApiToken, undefined);
   const [dismissed, setDismissed] = useState<string | null>(null);
   const [busy, start] = useTransition();
+  const [confirmUi, confirm] = useConfirm();
   const created = state?.ok ? state.data?.token ?? null : null;
   const shown = created && created !== dismissed ? created : null;
   const setShown = (v: null) => setDismissed(v ?? created);
@@ -42,7 +44,7 @@ export function TokensView({ tokens }: { tokens: T[] }) {
         <Card className="flex flex-col items-center px-6 py-12 text-center">
           <KeyRound size={20} className="text-subtle" />
           <p className="mt-3 text-sm font-medium">No tokens yet</p>
-          <p className="mt-1 max-w-xs text-[13px] text-muted">Create one to connect Claude Code or another agent. <Link href="/docs/mcp" className="text-text underline underline-offset-2">How it works</Link></p>
+          <p className="mt-1 max-w-xs text-[13px] text-muted">Create one to connect Claude Code or another agent, or follow <Link href="/docs/mcp" className="text-text underline underline-offset-2">Connect an agent</Link>.</p>
         </Card>
       ) : (
         <Card>
@@ -59,7 +61,7 @@ export function TokensView({ tokens }: { tokens: T[] }) {
                   </p>
                 </div>
                 {!status(t) ? (
-                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => start(async () => { const r = await revokeApiToken(t.id); toast({ message: r.ok ? r.message ?? "Revoked." : r.error, tone: r.ok ? "success" : "danger" }); router.refresh(); })}>
+                  <Button size="sm" variant="ghost" disabled={busy} onClick={async () => { if (!(await confirm({ title: `Revoke “${t.name}”?`, body: "Agents using it stop working right away. This can't be undone.", confirm: "Revoke token", danger: true }))) return; start(async () => { const r = await revokeApiToken(t.id); toast({ message: r.ok ? r.message ?? "Revoked." : r.error, tone: r.ok ? "success" : "danger" }); router.refresh(); }); }}>
                     Revoke
                   </Button>
                 ) : null}
@@ -69,6 +71,7 @@ export function TokensView({ tokens }: { tokens: T[] }) {
         </Card>
       )}
 
+      {confirmUi}
       <Dialog open={creating} onClose={() => { setCreating(false); setShown(null); }} title={shown ? "Copy your token" : "New API token"} description={shown ? undefined : "Name it after where it'll live, so you know what to revoke later."}>
         {shown ? (
           <div className="flex flex-col gap-4">

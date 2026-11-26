@@ -19,6 +19,7 @@ export function AccountSettings({ email, displayName }: { email: string; display
 
   useEffect(() => {
     if (profileState?.ok) toast({ message: "Profile saved.", tone: "success" });
+    else if (profileState && !profileState.ok) toast({ message: profileState.error, tone: "danger" });
   }, [profileState, toast]);
   useEffect(() => {
     if (pwState?.ok) {

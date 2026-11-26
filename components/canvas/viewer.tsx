@@ -40,7 +40,17 @@ export function Viewer({
   }, [index, which]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Tab") {
+        // Keep focus inside the viewer (audit G25).
+        const root = closeRef.current?.closest("[role=dialog]");
+        const items = root ? [...root.querySelectorAll<HTMLElement>("button:not([disabled])")] : [];
+        if (items.length) {
+          const i = items.indexOf(document.activeElement as HTMLElement);
+          const next = e.shiftKey ? (i <= 0 ? items.length - 1 : i - 1) : i === items.length - 1 ? 0 : i + 1;
+          e.preventDefault();
+          items[next].focus();
+        }
+      } else if (e.key === "Escape") onClose();
       else if (e.key === "ArrowRight" && index < screens.length - 1) onIndex(index + 1);
       else if (e.key === "ArrowLeft" && index > 0) onIndex(index - 1);
       else if (e.key === "f" && hasFull) onWhich(which === "full" ? "viewport" : "full");

@@ -107,7 +107,7 @@ export async function inviteMember(projectId: string, _: unknown, form: FormData
     if (error?.code === "23505") return { ok: false, error: "There's already a pending invite for that email.", field: "email" };
     if (error) throw error;
     revalidatePath(`/projects/${projectId}/members`);
-    return { ok: true, message: `Invite saved. ${parsed.data.email} gets access when they sign up with that email.` };
+    return { ok: true, message: `${parsed.data.email} gets access when they sign up with this email. Send them the sign-up link below.` };
   });
 }
 
@@ -323,7 +323,7 @@ export async function deleteAccount(confirm: string): Promise<ActionResult<{ blo
       if (others > 0 && otherOwners === 0) blockers.push((o.projects as unknown as { name: string })?.name ?? o.project_id);
       else if (others === 0) solo.push(o.project_id);
     }
-    if (blockers.length) return { ok: false, error: `Transfer ownership or delete these projects first: ${blockers.join(", ")}.` };
+    if (blockers.length) return { ok: false, error: `You're the only owner of ${blockers.join(", ")}. In each project's Members tab, make someone else an owner or delete the project first.` };
     for (const id of solo) {
       await removeCapturePrefix(id);
       await admin.from("projects").delete().eq("id", id);

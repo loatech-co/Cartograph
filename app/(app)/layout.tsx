@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { UserMenu } from "@/components/app/user-menu";
+import { MainNav } from "@/components/app/main-nav";
 import { displayName, requireUser } from "@/lib/auth";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -12,10 +13,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <Link href="/projects" aria-label="Your projects">
             <Logo />
           </Link>
-          <nav className="ml-4 hidden items-center gap-1 text-sm sm:flex" aria-label="Main">
-            <Link href="/projects" className="rounded-lg px-2.5 py-1.5 text-muted hover:bg-surface-2 hover:text-text">Projects</Link>
-            <Link href="/docs/mcp" className="rounded-lg px-2.5 py-1.5 text-muted hover:bg-surface-2 hover:text-text">Connect an agent</Link>
-          </nav>
+          <MainNav />
           <div className="ml-auto">
             <UserMenu name={displayName(profile)} email={profile.email} />
           </div>

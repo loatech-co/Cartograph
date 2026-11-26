@@ -55,7 +55,7 @@ export default async function ProjectsPage() {
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {projects.map((p) => (
             <li key={p.id}>
-              <Link href={`/projects/${p.id}`} className="group flex h-full flex-col rounded-[var(--radius-card)] border border-border bg-surface p-5 transition-[border-color,box-shadow] hover:border-border-strong hover:shadow-md">
+              <Link href={`/projects/${p.id}`} aria-label={p.name} className="group flex h-full flex-col rounded-[var(--radius-card)] border border-border bg-surface p-5 transition-[border-color,box-shadow] hover:border-border-strong hover:shadow-md">
                 <div className="flex items-start gap-3">
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-[15px] font-semibold text-text">{p.name.slice(0, 1).toUpperCase()}</span>
                   <div className="min-w-0 flex-1">

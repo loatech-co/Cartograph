@@ -14,7 +14,7 @@ type MapCard = { id: string; name: string; source: string; lastSyncedAt: string 
 
 const sourceLabel: Record<string, string> = { repo: "From repo", crawl: "Crawled", file: "From file", manual: "Manual" };
 
-export function MapGrid({ projectId, projectName, canEdit, maps }: { projectId: string; projectName: string; canEdit: boolean; maps: MapCard[] }) {
+export function MapGrid({ projectId, projectName, canEdit, maps, isNew }: { projectId: string; projectName: string; canEdit: boolean; maps: MapCard[]; isNew?: boolean }) {
   const [creating, setCreating] = useState(false);
   const [state, action, pending] = useActionState<ActionResult<{ id: string }> | undefined, FormData>(createMap.bind(null, projectId), undefined);
 
@@ -28,12 +28,24 @@ export function MapGrid({ projectId, projectName, canEdit, maps }: { projectId: 
           </Button>
         ) : null}
       </div>
+      {isNew && maps.length === 1 && maps[0].screens === 0 ? (
+        <div className="mb-5 rounded-xl bg-accent-soft px-4 py-3 text-sm text-accent-text" role="status">
+          {projectName} is ready. We added a first map called “{maps[0].name}”. Fill it from your repo with an agent, or open it and add screens by hand.
+        </div>
+      ) : null}
+      {maps.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-border-strong px-6 py-14 text-center">
+          <p className="text-sm font-medium">This project has no maps</p>
+          <p className="mt-1 text-[13px] text-muted">{canEdit ? "Create one, or let your agent create it when it maps your app." : "Maps your teammates create show up here."}</p>
+          {canEdit ? <Button className="mt-4" variant="primary" onClick={() => setCreating(true)}><Plus size={14} /> New map</Button> : null}
+        </div>
+      ) : null}
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {maps.map((m) => (
           <MapItem key={m.id} map={m} canEdit={canEdit} />
         ))}
       </ul>
-      {maps.every((m) => m.screens === 0) ? <AgentHint projectName={projectName} /> : null}
+      {maps.length > 0 && maps.every((m) => m.screens === 0) ? <AgentHint projectName={projectName} /> : null}
 
       <Dialog open={creating} onClose={() => setCreating(false)} title="New map" description="A blank canvas in this project. Your agent can fill it, or you can add screens by hand.">
         <form onSubmit={submitWith(action)} id="new-map" className="flex flex-col gap-4">
@@ -102,12 +114,15 @@ function MapItem({ map, canEdit }: { map: MapCard; canEdit: boolean }) {
             onBlur={(e) => {
               if (!e.currentTarget.parentElement?.contains(e.relatedTarget as Node)) setMenu(false);
             }}
-            className="rounded-lg border border-border bg-surface p-1.5 text-muted opacity-0 shadow-sm transition-opacity group-hover:opacity-100 focus:opacity-100 hover:text-text aria-expanded:opacity-100"
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setMenu(false);
+            }}
+            className="rounded-lg border border-border bg-surface p-1.5 text-muted opacity-0 shadow-sm transition-opacity group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 hover:text-text aria-expanded:opacity-100"
           >
             <MoreHorizontal size={15} />
           </button>
           {menu ? (
-            <div role="menu" className="cg-enter absolute right-0 z-10 mt-1 w-44 rounded-xl border border-border bg-surface p-1 shadow-lg">
+            <div role="menu" onKeyDown={(e) => e.key === "Escape" && setMenu(false)} onMouseLeave={() => setMenu(false)} className="cg-enter absolute right-0 z-10 mt-1 w-44 rounded-xl border border-border bg-surface p-1 shadow-lg">
               <MenuItem icon={Pencil} label="Rename" onClick={() => { setMenu(false); setRenaming(true); }} />
               <MenuItem icon={Copy} label="Duplicate" onClick={() => { setMenu(false); act(() => duplicateMap(map.id)); }} />
               <MenuItem icon={Trash2} label="Delete" danger onClick={() => { setMenu(false); setConfirmDelete(true); }} />
@@ -145,11 +160,8 @@ function AgentHint({ projectName }: { projectName: string }) {
   return (
     <div className="mt-8 rounded-2xl border border-border bg-surface-2 p-6">
       <div className="flex items-center gap-2 text-sm font-semibold"><Terminal size={15} className="text-accent" /> Fill this map from your repo</div>
-      <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm text-muted">
-        <li>Create an API token in <Link className="text-text underline underline-offset-2" href="/settings/tokens">Settings → API tokens</Link>.</li>
-        <li>Add the Cartograph MCP to your agent (see <Link className="text-text underline underline-offset-2" href="/docs/mcp">Connect an agent</Link>).</li>
-        <li>In the repo, ask: <span className="rounded bg-surface px-1.5 py-0.5 font-mono text-xs text-text">Map this app into Cartograph project “{projectName}”</span></li>
-      </ol>
+      <p className="mt-2 text-sm text-muted">Connect your coding agent once, then ask it to map the app. Screens and arrows show up here as they&apos;re captured.</p>
+      <Link href={`/docs/mcp?project=${encodeURIComponent(projectName)}`} className="mt-4 inline-flex h-9 items-center rounded-[10px] bg-text px-3.5 text-sm font-medium text-bg hover:opacity-90">Connect an agent</Link>
     </div>
   );
 }

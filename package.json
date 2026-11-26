@@ -6,7 +6,8 @@
     "dev": "next dev -p 3100",
     "build": "next build",
     "start": "next start -p 3100",
-    "lint": "eslint"
+    "lint": "eslint",
+    "build:cli": "cd cli && npm run build && mkdir -p ../public/cli && npm pack --pack-destination ../public/cli && cd ../public/cli && cp cartograph-cli-0.1.0.tgz cartograph-cli.tgz"
   },
   "dependencies": {
     "@dagrejs/dagre": "^3.1.4",

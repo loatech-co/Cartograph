@@ -43,3 +43,6 @@ supabase/.temp/
 .cartograph/
 test-results/
 playwright-report/
+
+# UX audits
+.ux-audit/

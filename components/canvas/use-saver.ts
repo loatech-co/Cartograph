@@ -14,7 +14,11 @@ const isNetwork = (e: DbError) => /fetch|network|Load failed/i.test(e.message);
  * sent). Network failures keep the queue and retry with backoff and on `online` (EC5.8); expired
  * sessions pause it until the user signs in again (EC1.6).
  */
-export function useSaver() {
+export function useSaver(opts: { onRejected?: (message: string) => void } = {}) {
+  const onRejected = useRef(opts.onRejected);
+  useEffect(() => {
+    onRejected.current = opts.onRejected;
+  });
   const queue = useRef(new Map<string, Job>());
   const running = useRef(false);
   const attempt = useRef(0);
@@ -52,7 +56,7 @@ export function useSaver() {
             queue.current.delete(key);
             setPending(queue.current.size);
             setStatus("error");
-            console.warn("[cartograph] save failed", res.error);
+            onRejected.current?.(res.error.message);
             continue;
           }
           // Keep the job if a newer one replaced it while this one ran.

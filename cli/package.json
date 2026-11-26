@@ -4,7 +4,9 @@
   "private": true,
   "description": "Cartograph local CLI and MCP server: maps a repo, captures screens with Playwright and syncs them.",
   "type": "module",
-  "bin": { "cartograph": "dist/cartograph.mjs" },
+  "bin": {
+    "cartograph": "dist/cartograph.mjs"
+  },
   "scripts": {
     "build": "esbuild src/index.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist/cartograph.mjs --external:playwright --external:playwright-core --banner:js=\"#!/usr/bin/env node\nimport { createRequire as __cr } from 'module'; const require = __cr(import.meta.url);\"",
     "typecheck": "tsc --noEmit"
@@ -19,5 +21,10 @@
     "typescript": "^5",
     "zod": "^4.2.0"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "dist"
+  ]
 }

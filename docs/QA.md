@@ -64,6 +64,10 @@ How each edge case in [REQUIREMENTS.md](REQUIREMENTS.md) is covered today.
 | 11.x crawl | Built | Not yet run against a real site |
 | 12.1 – 12.4 remote MCP | 12.1 Verified; others Built | Rate limit is per server instance |
 
+## UX audit (PrivateToolkit, 2026-11-26)
+
+Report: `.ux-audit/2026-11-26-1503/report.md` (local, gitignored). 54 findings after reconciling: 8 sev 3, 31 sev 2, 15 sev 1. The main flow (connect an agent) scored 3 of 10. The fixes for all sev 3 groups and most sev 2 groups are listed in section 9 of the report; the deferred items are listed there too.
+
 ## Known gaps for the next pass
 
 1. Full-page capture for apps that scroll inside a container (see 6.1).

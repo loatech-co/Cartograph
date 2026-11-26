@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { KeyRound, LogOut, Settings } from "lucide-react";
+import { FolderOpen, KeyRound, LogOut, Plug, Settings } from "lucide-react";
 import { signOut } from "@/app/(auth)/actions";
 
 export function Avatar({ name, size = 28 }: { name: string; size?: number }) {
@@ -45,8 +45,17 @@ export function UserMenu({ name, email }: { name: string; email: string }) {
             <p className="truncate text-xs text-muted">{email}</p>
           </div>
           <div className="my-1 h-px bg-border" />
+          <div className="sm:hidden">
+            <Link role="menuitem" href="/projects" onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-surface-2">
+              <FolderOpen size={15} className="text-muted" /> Projects
+            </Link>
+            <Link role="menuitem" href="/docs/mcp" onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-surface-2">
+              <Plug size={15} className="text-muted" /> Connect an agent
+            </Link>
+            <div className="my-1 h-px bg-border" />
+          </div>
           <Link role="menuitem" href="/settings" onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-surface-2">
-            <Settings size={15} className="text-muted" /> Account settings
+            <Settings size={15} className="text-muted" /> Account
           </Link>
           <Link role="menuitem" href="/settings/tokens" onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-surface-2">
             <KeyRound size={15} className="text-muted" /> API tokens

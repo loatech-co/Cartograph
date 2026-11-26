@@ -67,7 +67,7 @@ function ScreenNodeImpl({ data, selected }: NodeProps<ScreenNodeT>) {
       <div className="flex h-16 flex-col justify-center gap-0.5 border-t border-border px-3">
         <div className="flex items-center gap-1.5">
           {color ? <span className="size-2 shrink-0 rounded-full" style={{ background: color.fg }} title={screen.section ?? undefined} /> : null}
-          <p className="truncate text-[13px] font-semibold tracking-[-0.01em] text-text">{screen.title}</p>
+          <p className="truncate text-[13px] font-semibold tracking-[-0.01em] text-text" title={screen.title}>{screen.title}</p>
         </div>
         <p className="truncate font-mono text-[11px] text-muted">{screen.state ? `${screen.route ?? ""}${screen.route ? " · " : ""}${screen.state}` : screen.route ?? screen.url ?? "No route"}</p>
       </div>

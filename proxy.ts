@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PREFIXES = ["/login", "/signup", "/forgot", "/auth", "/share", "/api/", "/brand"];
+const PUBLIC_PREFIXES = ["/login", "/signup", "/forgot", "/auth", "/share", "/api/", "/cli/"];
 
 /** Refreshes the Supabase session on every request and sends signed-out visitors to /login (EC1.5–1.7). */
 export async function proxy(request: NextRequest) {

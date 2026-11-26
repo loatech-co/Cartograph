@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, Check, ExternalLink, Expand, MessageSquare, Trash2, X } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Check, ExternalLink, Expand, MessageSquare, Pencil, Trash2, X } from "lucide-react";
 import { clsx } from "clsx";
 import type { ScreenRow } from "@/shared/types";
-import { Badge, Button, Input, Textarea } from "@/components/ui/primitives";
+import { Badge, Button, Input, Select, Textarea } from "@/components/ui/primitives";
 import { getBrowserClient } from "@/lib/supabase/client";
 import { timeAgo } from "@/lib/format";
+import { useConfirm } from "@/components/ui/confirm";
 import { sectionColor } from "./sections";
 import type { EditorMode } from "./types";
 
@@ -27,6 +28,9 @@ export function DetailPanel(props: {
   onSave: (patch: Partial<Pick<ScreenRow, "title" | "section" | "state" | "does" | "notes" | "route" | "url">>) => void;
   onDelete: () => void;
   onCommentsChanged: (screenId: string, open: number) => void;
+  /** Other screens on the map, for the keyboard way to draw an arrow (audit G7). */
+  targets: { id: string; title: string; state: string | null }[];
+  onAddArrow: (targetId: string) => void;
 }) {
   const { screen, mode } = props;
   const [tab, setTab] = useState<"details" | "comments">("details");
@@ -72,7 +76,7 @@ export function DetailPanel(props: {
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {tab === "details" ? (
-          <Details {...props} editable={editable} />
+          <Details {...props} canEdit={editable} />
         ) : (
           <Comments screenId={screen.id} mapId={screen.map_id} me={props.me} members={props.members} onChanged={(n) => props.onCommentsChanged(screen.id, n)} />
         )}
@@ -81,8 +85,10 @@ export function DetailPanel(props: {
   );
 }
 
-function Details(props: Parameters<typeof DetailPanel>[0] & { editable: boolean }) {
-  const { screen, editable, image, fullImage } = props;
+function Details(props: Parameters<typeof DetailPanel>[0] & { canEdit: boolean }) {
+  const { screen, canEdit, image, fullImage } = props;
+  // Opening a screen shows it; editing is a deliberate step (audit G15).
+  const [editable, setEditable] = useState(false);
   const fromScreen = (s: ScreenRow) => ({ title: s.title, section: s.section ?? "", state: s.state ?? "", does: s.does ?? "", notes: s.notes ?? "" });
   const [draft, setDraft] = useState(() => fromScreen(screen));
   // Someone else edited this screen (EC6.4): take their values.
@@ -111,7 +117,7 @@ function Details(props: Parameters<typeof DetailPanel>[0] & { editable: boolean 
             <button onClick={() => props.onOpenViewer("viewport")} className="block w-full" aria-label="Open the capture full size">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={image} alt={`Capture of ${screen.title}`} className="max-h-[340px] w-full object-cover object-top" />
-              <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-lg bg-text/85 px-2 py-1 text-[11px] font-medium text-bg opacity-0 transition-opacity group-hover:opacity-100"><Expand size={11} /> Open</span>
+              <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-lg bg-text/85 px-2 py-1 text-[11px] font-medium text-bg opacity-0 transition-opacity group-hover:opacity-100 [@media(hover:none)]:opacity-100"><Expand size={11} /> Open</span>
             </button>
           ) : (
             <div className="flex h-32 items-center justify-center text-xs text-subtle">{screen.status === "failed" ? screen.error_message ?? "Capture failed" : "No capture yet"}</div>
@@ -122,6 +128,14 @@ function Details(props: Parameters<typeof DetailPanel>[0] & { editable: boolean 
           <Button size="sm" disabled={!fullImage} title={fullImage ? undefined : "Full page wasn't captured"} onClick={() => props.onOpenViewer("full")}>Full page</Button>
         </div>
       </div>
+
+      {canEdit ? (
+        <div className="-mt-2 flex justify-end">
+          <Button size="sm" variant={editable ? "primary" : "secondary"} onClick={() => setEditable(!editable)}>
+            {editable ? <><Check size={13} /> Done</> : <><Pencil size={13} /> Edit</>}
+          </Button>
+        </div>
+      ) : null}
 
       <Section label="What the user does here">
         {editable ? (
@@ -149,6 +163,23 @@ function Details(props: Parameters<typeof DetailPanel>[0] & { editable: boolean 
 
       <Flows title="Comes from" icon={ArrowDownLeft} links={props.incoming} onJump={props.onJump} />
       <Flows title="Goes to" icon={ArrowUpRight} links={props.outgoing} onJump={props.onJump} />
+      {editable && props.targets.length ? (
+        <Section label="Add an arrow">
+          <Select
+            aria-label={`Add an arrow from ${screen.title} to`}
+            value=""
+            onChange={(e) => {
+              if (e.target.value) props.onAddArrow(e.target.value);
+            }}
+            className="h-9 text-[13px]"
+          >
+            <option value="">Goes to…</option>
+            {props.targets.map((t) => (
+              <option key={t.id} value={t.id}>{t.title}{t.state ? ` (${t.state})` : ""}</option>
+            ))}
+          </Select>
+        </Section>
+      ) : null}
 
       {props.mode !== "share" ? (
         <Section label="Notes">
@@ -255,14 +286,20 @@ function Comments({ screenId, mapId, me, members, onChanged }: { screenId: strin
     update([...(items ?? []), data]);
   };
 
+  const [confirmUi, confirm] = useConfirm();
   const toggle = async (c: Comment) => {
     const resolved_at = c.resolved_at ? null : new Date().toISOString();
     const { error: e } = await supabase.from("comments").update({ resolved_at }).eq("id", c.id);
-    if (!e) update((items ?? []).map((x) => (x.id === c.id ? { ...x, resolved_at } : x)));
+    if (e) return setError(c.resolved_at ? "Couldn't reopen the comment. Try again." : "Couldn't resolve the comment. Try again.");
+    setError(null);
+    update((items ?? []).map((x) => (x.id === c.id ? { ...x, resolved_at } : x)));
   };
   const remove = async (c: Comment) => {
+    if (!(await confirm({ title: "Delete this comment?", body: "It's removed for everyone. This can't be undone.", confirm: "Delete comment", danger: true }))) return;
     const { error: e } = await supabase.from("comments").delete().eq("id", c.id);
-    if (!e) update((items ?? []).filter((x) => x.id !== c.id));
+    if (e) return setError("Couldn't delete the comment. Try again.");
+    setError(null);
+    update((items ?? []).filter((x) => x.id !== c.id));
   };
 
   return (
@@ -288,6 +325,7 @@ function Comments({ screenId, mapId, me, members, onChanged }: { screenId: strin
           ))
         )}
       </div>
+      {confirmUi}
       <div className="sticky bottom-0 border-t border-border bg-surface p-3">
         <Textarea
           aria-label="New comment"
@@ -296,7 +334,7 @@ function Comments({ screenId, mapId, me, members, onChanged }: { screenId: strin
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void send();
           }}
-          placeholder="Leave a comment"
+          placeholder="Leave a comment…"
           className="min-h-16 text-[13px]"
         />
         {error ? <p role="alert" className="mt-1 text-xs text-danger">{error}</p> : null}

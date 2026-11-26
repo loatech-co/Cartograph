@@ -5,6 +5,7 @@ import { Badge, Button, Field, Input, Notice, Select, Textarea } from "@/compone
 import { Dialog } from "@/components/ui/dialog";
 import { CopyField } from "@/components/ui/copy-field";
 import { useToast } from "@/components/ui/toast";
+import { useConfirm } from "@/components/ui/confirm";
 import { getBrowserClient } from "@/lib/supabase/client";
 import { formatDate, timeAgo } from "@/lib/format";
 import { createShareLink, restoreMapVersion, revokeShareLink, saveVersion } from "@/app/(app)/actions";
@@ -50,7 +51,7 @@ export function VersionsPanel({ mapId, canEdit, members, onClose, onRestored }: 
             });
           }}
         >
-          <Input aria-label="Version name" placeholder="Name this version" value={label} onChange={(e) => setLabel(e.target.value)} className="h-8 text-[13px]" maxLength={120} />
+          <Input aria-label="Version name" placeholder="Name this version…" value={label} onChange={(e) => setLabel(e.target.value)} className="h-8 text-[13px]" maxLength={120} />
           <Button size="sm" variant="primary" type="submit" loading={busy}>Save</Button>
         </form>
       ) : null}
@@ -71,7 +72,7 @@ export function VersionsPanel({ mapId, canEdit, members, onClose, onRestored }: 
                 </p>
               </div>
               {canEdit ? (
-                <Button size="sm" variant="ghost" className="opacity-0 group-hover:opacity-100 focus:opacity-100" onClick={() => setConfirm(v)}>Restore</Button>
+                <Button size="sm" variant="ghost" className="opacity-0 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100" onClick={() => setConfirm(v)}>Restore</Button>
               ) : null}
             </li>
           ))
@@ -107,6 +108,7 @@ export function ShareDialog({ open, onClose, mapId, siteUrl }: { open: boolean; 
   const [days, setDays] = useState("0");
   const [busy, start] = useTransition();
   const toast = useToast();
+  const [confirmUi, confirm] = useConfirm();
   const load = () =>
     getBrowserClient()
       .from("share_links")
@@ -150,7 +152,7 @@ export function ShareDialog({ open, onClose, mapId, siteUrl }: { open: boolean; 
                 <CopyField value={`${siteUrl}/share/${l.token}`} label="Share link" />
                 <div className="flex items-center justify-between text-xs text-muted">
                   <span>Created {timeAgo(l.created_at)}{l.expires_at ? ` · expires ${formatDate(l.expires_at)}` : ""}</span>
-                  <button className="text-danger hover:underline" onClick={() => start(async () => { await revokeShareLink(mapId, l.id); void load(); })}>Revoke</button>
+                  <button className="text-danger hover:underline" onClick={async () => { if (!(await confirm({ title: "Revoke this link?", body: "Anyone who opens it sees “This link no longer works”.", confirm: "Revoke link", danger: true }))) return; start(async () => { const r = await revokeShareLink(mapId, l.id); if (!r.ok) toast({ message: r.error, tone: "danger" }); void load(); }); }}>Revoke</button>
                 </div>
               </li>
             ))}
@@ -159,6 +161,7 @@ export function ShareDialog({ open, onClose, mapId, siteUrl }: { open: boolean; 
           <p className="text-[13px] text-muted">No active links.</p>
         )}
       </div>
+      {confirmUi}
     </Dialog>
   );
 }
@@ -192,13 +195,13 @@ function AddScreenForm({ onClose, onAdd, sections }: { onClose: () => void; onAd
           <Input id="ns-title" value={v.title} onChange={(e) => setV({ ...v, title: e.target.value })} maxLength={160} autoFocus aria-invalid={!!err} />
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Route" htmlFor="ns-route"><Input id="ns-route" value={v.route} placeholder="/settings" onChange={(e) => setV({ ...v, route: e.target.value })} className="font-mono text-xs" /></Field>
-          <Field label="Section" htmlFor="ns-section">
+          <Field label="Route (optional)" htmlFor="ns-route"><Input id="ns-route" value={v.route} placeholder="e.g. /settings" onChange={(e) => setV({ ...v, route: e.target.value })} className="font-mono text-xs" /></Field>
+          <Field label="Section (optional)" htmlFor="ns-section">
             <Input id="ns-section" list="ns-sections" value={v.section} onChange={(e) => setV({ ...v, section: e.target.value })} maxLength={60} />
             <datalist id="ns-sections">{sections.map((s) => <option key={s} value={s} />)}</datalist>
           </Field>
         </div>
-        <Field label="What the user does here" htmlFor="ns-does"><Textarea id="ns-does" value={v.does} onChange={(e) => setV({ ...v, does: e.target.value })} className="min-h-16 text-[13px]" /></Field>
+        <Field label="What the user does here (optional)" htmlFor="ns-does"><Textarea id="ns-does" value={v.does} onChange={(e) => setV({ ...v, does: e.target.value })} className="min-h-16 text-[13px]" /></Field>
         <div className="mt-2 flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
           <Button type="submit" variant="primary">Add screen</Button>

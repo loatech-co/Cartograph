@@ -9,8 +9,9 @@ export async function generateMetadata({ params }: PageProps<"/projects/[project
   return { title: project.name };
 }
 
-export default async function ProjectPage({ params }: PageProps<"/projects/[projectId]">) {
+export default async function ProjectPage({ params, searchParams }: PageProps<"/projects/[projectId]">) {
   const { projectId } = await params;
+  const isNew = typeof (await searchParams).new === "string";
   const { supabase, canEdit, project } = await loadProject(projectId);
   const { data: maps } = await supabase
     .from("maps")
@@ -37,6 +38,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[proj
       projectId={projectId}
       projectName={project.name}
       canEdit={canEdit}
+      isNew={isNew}
       maps={(maps ?? []).map((m) => ({
         id: m.id,
         name: m.name,
