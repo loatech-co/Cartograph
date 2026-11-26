@@ -1,0 +1,45 @@
+# Dependencies
+node_modules/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Secrets
+*.key
+*.pem
+*.p12
+*.pfx
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+*.swp
+*.swo
+
+# Build
+dist/
+build/
+.next/
+.nuxt/
+out/
+.vercel/
+*.tsbuildinfo
+next-env.d.ts
+
+# Debug
+*.log
+npm-debug.log*
+
+# Supabase local
+supabase/.branches/
+supabase/.temp/
+
+# Cartograph local runs
+.cartograph/
+test-results/
+playwright-report/
