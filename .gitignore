@@ -46,3 +46,6 @@ playwright-report/
 
 # UX audits
 .ux-audit/
+
+# Local agent config (machine paths, personal skills)
+.claude/
