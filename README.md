@@ -7,7 +7,7 @@ user does. Requirements: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md). QA status
 ## Stack
 
 - Next.js 16 (App Router) + TypeScript + Tailwind 4, deployed on Vercel
-- Supabase: Auth (email + password, magic link), Postgres with RLS, Storage (`captures`, private), Realtime
+- Supabase (shared project loatech-apps, schemas `cartograph` + `cartograph_private`): Auth (email + password, magic link), Postgres with RLS, Storage (`captures`, private), Realtime
 - React Flow 13 canvas, dagre auto layout
 - `cli/`: the `cartograph` CLI and local stdio MCP (Playwright)
 - `/api/mcp`: remote MCP (Streamable HTTP, API token)
@@ -25,6 +25,15 @@ npm run dev                       # http://localhost:3100
 
 Local Supabase runs on ports 544xx (Studio 54423, Mailpit 54424) so it can live next to other local
 projects. Email confirmation is off locally; turn it on in production.
+
+### Database
+
+Production is the shared Supabase project **loatech-apps** (with KeepMyRide and FeedPilot). Cartograph
+owns only the `cartograph` and `cartograph_private` schemas. Locally, `supabase db reset` applies the
+migrations. For production **never run `supabase db push`** (the CLI keeps one history per database and
+would collide with the other apps): use `npm run db:migrate` (`scripts/db-migrate.sh`, history in
+`cartograph_private.schema_migrations`, `DATABASE_URL` in the git-ignored `.env.db`). Auth users are
+shared between apps: follow `lib/shared-auth.ts` and never call `auth.admin.deleteUser` directly.
 
 ## CLI and local MCP
 
@@ -46,7 +55,7 @@ app/            routes: (auth), (app) projects/settings/docs, maps/[mapId], shar
 components/     ui primitives, canvas (editor, nodes, edges, panels, viewer, export)
 lib/            supabase clients, domain (maps, tokens, authorize, projects), layout, format
 shared/         errors.ts (catalog), spec.ts (cartograph.json), types.ts
-supabase/       config.toml, migrations
+supabase/       config.toml, migrations (apply to production with scripts/db-migrate.sh)
 cli/            src/{index,mcp,inspect,capture,crawl,sync,api,config}.ts → dist/cartograph.mjs
 docs/           REQUIREMENTS.md, QA.md
 ```

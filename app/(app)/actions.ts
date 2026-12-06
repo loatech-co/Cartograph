@@ -12,6 +12,8 @@ import { removeCapturePrefix } from "@/lib/domain/storage";
 import { baseUrlProblem, normalizeBaseUrl } from "@/lib/slug";
 import { toCartographError } from "@/lib/api/respond";
 import { env } from "@/lib/env";
+import { untagUser } from "@/lib/shared-auth";
+import { createClient } from "@/lib/supabase/server";
 
 export type ActionResult<T = unknown> = { ok: true; data?: T; message?: string } | { ok: false; error: string; field?: string };
 
@@ -328,8 +330,23 @@ export async function deleteAccount(confirm: string): Promise<ActionResult<{ blo
       await removeCapturePrefix(id);
       await admin.from("projects").delete().eq("id", id);
     }
-    const { error } = await admin.auth.admin.deleteUser(user.id);
-    if (error) throw error;
+    // The auth user is shared with other Loatech apps: delete it only when Cartograph is its last app,
+    // otherwise remove just Cartograph's rows and keep the account for the others.
+    if (await untagUser(admin, user.id)) {
+      const { error } = await admin.auth.admin.deleteUser(user.id);
+      if (error) throw error;
+    } else {
+      for (const step of [
+        admin.from("project_members").delete().eq("user_id", user.id),
+        admin.from("api_tokens").delete().eq("user_id", user.id),
+        admin.from("profiles").delete().eq("id", user.id),
+      ]) {
+        const { error } = await step;
+        if (error) throw error;
+      }
+      const supabase = await createClient();
+      await supabase.auth.signOut({ scope: "global" });
+    }
     redirect("/login?notice=account-deleted");
   });
 }
