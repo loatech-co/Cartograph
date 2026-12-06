@@ -7,32 +7,7 @@ export type Json =
   | Json[]
 
 export type Database = {
-  graphql_public: {
-    Tables: {
-      [_ in never]: never
-    }
-    Views: {
-      [_ in never]: never
-    }
-    Functions: {
-      graphql: {
-        Args: {
-          extensions?: Json
-          operationName?: string
-          query?: string
-          variables?: Json
-        }
-        Returns: Json
-      }
-    }
-    Enums: {
-      [_ in never]: never
-    }
-    CompositeTypes: {
-      [_ in never]: never
-    }
-  }
-  public: {
+  cartograph: {
     Tables: {
       api_tokens: {
         Row: {
@@ -129,7 +104,7 @@ export type Database = {
         Row: {
           created_at: string
           id: string
-          kind: Database["public"]["Enums"]["connection_kind"]
+          kind: Database["cartograph"]["Enums"]["connection_kind"]
           label: string | null
           map_id: string
           project_id: string
@@ -139,7 +114,7 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
-          kind?: Database["public"]["Enums"]["connection_kind"]
+          kind?: Database["cartograph"]["Enums"]["connection_kind"]
           label?: string | null
           map_id: string
           project_id: string
@@ -149,7 +124,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
-          kind?: Database["public"]["Enums"]["connection_kind"]
+          kind?: Database["cartograph"]["Enums"]["connection_kind"]
           label?: string | null
           map_id?: string
           project_id?: string
@@ -254,7 +229,7 @@ export type Database = {
           name: string
           project_id: string
           settings: Json
-          source: Database["public"]["Enums"]["map_source"]
+          source: Database["cartograph"]["Enums"]["map_source"]
           sync_lock_by: string | null
           sync_lock_until: string | null
           updated_at: string
@@ -268,7 +243,7 @@ export type Database = {
           name?: string
           project_id: string
           settings?: Json
-          source?: Database["public"]["Enums"]["map_source"]
+          source?: Database["cartograph"]["Enums"]["map_source"]
           sync_lock_by?: string | null
           sync_lock_until?: string | null
           updated_at?: string
@@ -282,7 +257,7 @@ export type Database = {
           name?: string
           project_id?: string
           settings?: Json
-          source?: Database["public"]["Enums"]["map_source"]
+          source?: Database["cartograph"]["Enums"]["map_source"]
           sync_lock_by?: string | null
           sync_lock_until?: string | null
           updated_at?: string
@@ -327,7 +302,7 @@ export type Database = {
           id: string
           invited_by: string | null
           project_id: string
-          role: Database["public"]["Enums"]["member_role"]
+          role: Database["cartograph"]["Enums"]["member_role"]
         }
         Insert: {
           accepted_at?: string | null
@@ -337,7 +312,7 @@ export type Database = {
           id?: string
           invited_by?: string | null
           project_id: string
-          role?: Database["public"]["Enums"]["member_role"]
+          role?: Database["cartograph"]["Enums"]["member_role"]
         }
         Update: {
           accepted_at?: string | null
@@ -347,7 +322,7 @@ export type Database = {
           id?: string
           invited_by?: string | null
           project_id?: string
-          role?: Database["public"]["Enums"]["member_role"]
+          role?: Database["cartograph"]["Enums"]["member_role"]
         }
         Relationships: [
           {
@@ -363,19 +338,19 @@ export type Database = {
         Row: {
           created_at: string
           project_id: string
-          role: Database["public"]["Enums"]["member_role"]
+          role: Database["cartograph"]["Enums"]["member_role"]
           user_id: string
         }
         Insert: {
           created_at?: string
           project_id: string
-          role?: Database["public"]["Enums"]["member_role"]
+          role?: Database["cartograph"]["Enums"]["member_role"]
           user_id: string
         }
         Update: {
           created_at?: string
           project_id?: string
-          role?: Database["public"]["Enums"]["member_role"]
+          role?: Database["cartograph"]["Enums"]["member_role"]
           user_id?: string
         }
         Relationships: [
@@ -440,7 +415,7 @@ export type Database = {
           section: string | null
           source_ref: string | null
           state: string | null
-          status: Database["public"]["Enums"]["screen_status"]
+          status: Database["cartograph"]["Enums"]["screen_status"]
           title: string
           updated_at: string
           url: string | null
@@ -462,7 +437,7 @@ export type Database = {
           section?: string | null
           source_ref?: string | null
           state?: string | null
-          status?: Database["public"]["Enums"]["screen_status"]
+          status?: Database["cartograph"]["Enums"]["screen_status"]
           title: string
           updated_at?: string
           url?: string | null
@@ -484,7 +459,7 @@ export type Database = {
           section?: string | null
           source_ref?: string | null
           state?: string | null
-          status?: Database["public"]["Enums"]["screen_status"]
+          status?: Database["cartograph"]["Enums"]["screen_status"]
           title?: string
           updated_at?: string
           url?: string | null
@@ -564,7 +539,7 @@ export type Database = {
           id: string
           map_id: string
           project_id: string
-          source: Database["public"]["Enums"]["map_source"]
+          source: Database["cartograph"]["Enums"]["map_source"]
           started_at: string
           stats: Json
           status: string
@@ -576,7 +551,7 @@ export type Database = {
           id?: string
           map_id: string
           project_id: string
-          source: Database["public"]["Enums"]["map_source"]
+          source: Database["cartograph"]["Enums"]["map_source"]
           started_at?: string
           stats?: Json
           status?: string
@@ -588,7 +563,7 @@ export type Database = {
           id?: string
           map_id?: string
           project_id?: string
-          source?: Database["public"]["Enums"]["map_source"]
+          source?: Database["cartograph"]["Enums"]["map_source"]
           started_at?: string
           stats?: Json
           status?: string
@@ -617,16 +592,17 @@ export type Database = {
     Functions: {
       accept_my_invites: { Args: never; Returns: number }
       can_write: { Args: { p_project: string }; Returns: boolean }
+      ensure_member: { Args: never; Returns: undefined }
       has_role: {
         Args: {
-          p_min: Database["public"]["Enums"]["member_role"]
+          p_min: Database["cartograph"]["Enums"]["member_role"]
           p_project: string
         }
         Returns: boolean
       }
       is_member: { Args: { p_project: string }; Returns: boolean }
       role_rank: {
-        Args: { r: Database["public"]["Enums"]["member_role"] }
+        Args: { r: Database["cartograph"]["Enums"]["member_role"] }
         Returns: number
       }
       storage_project: { Args: { p_name: string }; Returns: string }
@@ -651,7 +627,7 @@ export type Database = {
 
 type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
 
-type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "cartograph">]
 
 export type Tables<
   DefaultSchemaTableNameOrOptions extends
@@ -767,10 +743,7 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
-  graphql_public: {
-    Enums: {},
-  },
-  public: {
+  cartograph: {
     Enums: {
       connection_kind: ["navigate", "back", "modal", "redirect"],
       map_source: ["manual", "repo", "crawl", "file"],

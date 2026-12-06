@@ -280,7 +280,7 @@ function Editor(props: EditorProps) {
     if (props.mode === "share") return;
     const channel = supabase
       .channel(`map:${map.id}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "screens", filter: `map_id=eq.${map.id}` }, async (payload) => {
+      .on("postgres_changes", { event: "*", schema: "cartograph", table: "screens", filter: `map_id=eq.${map.id}` }, async (payload) => {
         if (payload.eventType === "DELETE") {
           const id = (payload.old as { id: string }).id;
           setScreens((prev) => {
@@ -301,7 +301,7 @@ function Editor(props: EditorProps) {
           if (data) setUrls((u) => ({ ...u, ...signedMap(data) }));
         }
       })
-      .on("postgres_changes", { event: "*", schema: "public", table: "connections", filter: `map_id=eq.${map.id}` }, (payload) => {
+      .on("postgres_changes", { event: "*", schema: "cartograph", table: "connections", filter: `map_id=eq.${map.id}` }, (payload) => {
         if (payload.eventType === "DELETE") {
           const id = (payload.old as { id: string }).id;
           setConnections((prev) => {

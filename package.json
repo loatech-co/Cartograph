@@ -7,7 +7,10 @@
     "build": "next build",
     "start": "next start -p 3100",
     "lint": "eslint",
-    "build:cli": "cd cli && npm run build && mkdir -p ../public/cli && npm pack --pack-destination ../public/cli && cd ../public/cli && cp cartograph-cli-0.1.0.tgz cartograph-cli.tgz"
+    "build:cli": "cd cli && npm run build && mkdir -p ../public/cli && npm pack --pack-destination ../public/cli && cd ../public/cli && cp cartograph-cli-0.1.0.tgz cartograph-cli.tgz",
+    "db:types": "supabase gen types typescript --linked --schema cartograph | sed 's/Extract<keyof Database, \"public\">/Extract<keyof Database, \"cartograph\">/' > lib/database.types.ts",
+    "db:migrations": "bash scripts/db-migrate.sh --status",
+    "db:migrate": "bash scripts/db-migrate.sh"
   },
   "dependencies": {
     "@dagrejs/dagre": "^3.1.4",

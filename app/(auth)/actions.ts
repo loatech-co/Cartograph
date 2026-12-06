@@ -5,6 +5,8 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { safeNext } from "@/lib/safe-next";
 import { env } from "@/lib/env";
+import { getAdminClient } from "@/lib/supabase/admin";
+import { APP_ID, joinOnSignIn, tagUser } from "@/lib/shared-auth";
 
 export type AuthState = { error?: string; notice?: string; email?: string; canResend?: boolean } | undefined;
 
@@ -31,8 +33,10 @@ export async function signIn(_: AuthState, form: FormData): Promise<AuthState> {
   const parsed = z.object({ email, password: z.string().min(1, "Enter your password.") }).safeParse({ email: form.get("email"), password: form.get("password") });
   if (!parsed.success) return { error: parsed.error.issues[0].message, email: String(form.get("email") ?? "") };
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword(parsed.data);
+  const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) return { ...friendly(error.code, error.message), email: parsed.data.email };
+  // Accounts are shared with other Loatech apps: one made elsewhere joins Cartograph here.
+  await joinOnSignIn(getAdminClient(), data.user, () => supabase.rpc("ensure_member"));
   await supabase.rpc("accept_my_invites");
   redirect(safeNext(String(form.get("next") ?? "")));
 }
@@ -57,9 +61,11 @@ export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
     ...parsed.data,
-    options: { emailRedirectTo: `${await origin()}/auth/callback?next=/projects` },
+    // `app` tells the shared auth project (loatech-apps) that this account is Cartograph's.
+    options: { data: { app: APP_ID }, emailRedirectTo: `${await origin()}/auth/callback?next=/projects` },
   });
   if (error) return { ...friendly(error.code, error.message), email: parsed.data.email };
+  if (data.user && data.user.identities?.length) await tagUser(getAdminClient(), data.user.id);
   // Email confirmation off (local dev): we're already signed in.
   if (data.session) redirect("/projects");
   return { notice: `Check ${parsed.data.email} for a link to confirm your account.`, email: parsed.data.email };
